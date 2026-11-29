@@ -1,4 +1,4 @@
--- Active: 1786733926332@@127.0.0.1@5433@veliclin_database
+-- Active: 1795916666771@@ep-divine-rain-bggzzadx-pooler.c-9.eu-central-1.aws.neon.tech@5432@neondb@public
 ALTER TABLE patients_information ENABLE ROW LEVEL SECURITY;
 
 create or replace function is_doctor_in_clinic_with_both_visibility_checks(f_clinic_id uuid, f_added_by uuid)
@@ -523,6 +523,98 @@ begin
 end;
 $$ language plpgsql;
 
+create or replace function test_select_patient_info_diff_doc_all_vis_false_notok()
+returns setof text as $$
+begin
+                                          -- other doctor of Test Clinic 2
+    perform set_config('myapp.user_id', '01a1e4a9-6f44-79fc-9a20-3203401ef87e', true);
+
+    return next is(
+        (select count(*) from patients_information
+         where patient_id = '01a1ec57-1261-7177-8481-4187d1ffb97a'::uuid),
+        0::bigint,
+        'Successfully hid patient information from a different doc of the same clinic, clinic all_visibility false'
+    );
+end;
+$$ language plpgsql;
+
+create or replace function test_insert_patient_info_diff_doc_all_vis_false_notok()
+returns setof text as $$
+begin
+                                          -- other doctor of Test Clinic 2
+    perform set_config('myapp.user_id', '01a1e4a9-6f44-79fc-9a20-3203401ef87e', true);
+
+    return next throws_ok(
+        $q$ call add_patients_data(
+                '01a1ec57-1261-7177-8481-4187d1ffb97a'::UUID,
+                'ASD'::e_neurotype,
+                'A+'::e_blood_type,
+                181.1,
+                100.00,
+                'other doc note');
+        $q$,
+        '42501',
+        'new row violates row-level security policy for table "patients_information"',
+        'Successfully rejected a different doc of the same clinic inserting patient information, clinic all_visibility false'
+    );
+end;
+$$ language plpgsql;
+
+create or replace function test_update_patient_info_diff_doc_all_vis_false_notok()
+returns setof text as $$
+begin
+                                          -- other doctor of Test Clinic 2
+    perform set_config('myapp.user_id', '01a1e4a9-6f44-79fc-9a20-3203401ef87e', true);
+
+    return next lives_ok(
+        $q$ update patients_information
+            set note = 'other doc note'
+            where patient_id = '01a1ec57-1261-7177-8481-4187d1ffb97a'::uuid;
+        $q$,
+        'Update ran without error as a different doc of the same clinic'
+    );
+
+                                          -- doctor of Test Clinic 2, added the patient
+    perform set_config('myapp.user_id', '01a1bb72-d005-7939-9cbf-98bf8f28481f', true);
+
+    return next is(
+        (select count(*) from patients_information
+         where patient_id = '01a1ec57-1261-7177-8481-4187d1ffb97a'::uuid
+         and   note = 'other doc note'),
+        0::bigint,
+        'Successfully kept a different doc of the same clinic from updating patient information, clinic all_visibility false'
+    );
+end;
+$$ language plpgsql;
+
+create or replace function test_delete_patient_info_diff_doc_all_vis_false_ok()
+returns setof text as $$
+begin
+                                          -- other doctor of Test Clinic 2
+    perform set_config('myapp.user_id', '01a1e4a9-6f44-79fc-9a20-3203401ef87e', true);
+
+    return next lives_ok(
+        $q$ delete from patients_information
+            where patient_id = '01a1ec57-1261-7177-8481-4187d1ffb97a'::uuid;
+        $q$,
+        'Delete ran without error as a different doc of the same clinic'
+    );
+
+                                          -- doctor of Test Clinic 2, added the patient
+    perform set_config('myapp.user_id', '01a1bb72-d005-7939-9cbf-98bf8f28481f', true);
+
+    return next is(
+        (select count(*) from patients_information
+         where patient_id = '01a1ec57-1261-7177-8481-4187d1ffb97a'::uuid),
+        0::bigint,
+        'Successfully deleted patient information as a different doc of the same clinic, clinic all_visibility false'
+    );
+end;
+$$ language plpgsql;
+
 # write tests that allow to check for referred doctors!
 
 select * from clinics where clinic_name like '%Test Clinic%';
+
+select * from staffs_in_clinics where clinic_id = '01a1bb6e-5a01-7880-82b7-0bc2ef4583fc';
+
