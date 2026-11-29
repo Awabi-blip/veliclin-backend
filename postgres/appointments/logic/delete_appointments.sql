@@ -8,6 +8,14 @@ select * from clinics;
 update clinics set expires_at = now() + INTERVAL '30 days';
 call cancel_appointment(2);
 
+select * from appointments;
+
+set role postgres;
+
+call cancel_appointment(30);
+
+
+
 create or replace procedure cancel_appointment(
     p_appointment_id bigint
 ) security definer as $$
@@ -31,14 +39,15 @@ begin
     -- with the doctors clinic_id can UPDATE
 
     update appointments
-    set status = 'Cancelled'::E_appointment_status
+    set status = 'Cancelled'::e_appointment_status
     where appointment_id = p_appointment_id
-    and clinic_id = v_valid_clinic_id;
+    and clinic_id = v_valid_clinic_id
+    and status != 'Cancelled'::e_appointment_status;
 
     if not found then
         raise exception using 
         errcode = 'P2001',
-        message =  'appointment not found';
+        message =  'appointment not found or is already cancelled';
     end if;
 
 end;

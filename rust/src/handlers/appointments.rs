@@ -24,7 +24,7 @@ pub fn appointment_routes() -> ApiRouter {
         .api_route("/appointments", post(create_appointment))
         .api_route("/appointments", get(view_appointments))
         .api_route("/appointments/{appointment_id}", patch(reschedule_appointment))
-        .api_route("/appointments/{appointment_id}", delete(delete_appointments))
+        .api_route("/appointments/{appointment_id}/delete", delete(delete_appointments))
         .api_route("/appointments/{appointment_id}/start", post(start_appointment))
         .api_route("/appointments/{appointment_id}/end", post(end_appointment))
         .api_route("/appointments/data", post(add_data_to_appointments))
@@ -330,8 +330,6 @@ pub async fn end_appointment(
 
 
 
-
-
 #[derive(Validate, Deserialize, JsonSchema)]
 pub struct AppointmentData {
     pub appointment_id      : i64,
@@ -389,6 +387,7 @@ pub struct UpdateAppointmentData {
 
     pub fee                 : Option<rust_decimal::Decimal>
 }
+
 
 #[tracing::instrument(skip(db, cookies, body), err(Debug))]
 pub async fn update_data_to_appointments(
@@ -448,9 +447,7 @@ pub async fn delete_appointments(
     .await?;
 
     sqlx::query!(
-        r#"UPDATE appointments
-        SET status = 'Cancelled'::e_appointment_status
-        WHERE appointment_id = $1"#,
+        r#"CALL cancel_appointment($1)"#,
         appointment_id
     ).execute(&mut *conn)
     .await?;

@@ -3,3 +3,4 @@
 .env
 connect_db.sh
 .sqlx
+neon_env.txt

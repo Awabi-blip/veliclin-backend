@@ -1,3 +1,6 @@
+
+drop procedure add_prescriptions;
+
 create or replace procedure add_prescriptions(
     p_appointment_id    bigint,
     p_patient_id        uuid,
@@ -5,7 +8,7 @@ create or replace procedure add_prescriptions(
     p_potency           text,
     p_frequency         text,
     p_end_date          date,
-    p_start_date        date default current_date,
+    p_start_date        date,
     p_metadata          jsonb default null
 )
 as $$
@@ -15,7 +18,11 @@ declare
                                 and staff_role = 'Doctor'::e_staff_role);
 
 begin
-    if v_clinic_id is null then raise exception 'unauthorised';
+
+    if v_clinic_id is null then 
+        raise exception using
+        errcode = 'P2001',
+        message = 'unauthorised';
     end if;
 
     if not exists (
@@ -25,6 +32,10 @@ begin
     ) then raise exception using 
         errcode = 'P2001',
         message =  'patient not found, or not yours';
+    end if;
+
+    if p_start_date is null
+        then p_start_date = current_date;
     end if;
 
     insert into patient_prescriptions (

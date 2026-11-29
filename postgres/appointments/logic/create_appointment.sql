@@ -19,6 +19,18 @@ select * from doctors_schedule;
 set role postgres;
 select * from clinics;
 
+set myapp.user_id = '01a07759-3b0e-7c2a-980d-fe8ee75586d3';
+set role app;
+select * from patients_in_clinics;
+
+call add_appointments(
+'01a07759-3b0e-7c2a-980d-fe8ee75586d3',
+'01a08544-4d19-7473-8d0c-d9c7d32ee9e0',
+'2026-11-23 5:00:00+00'::timestamptz, 
+0.5::DECIMAL(2,1),
+NULL)
+
+
 CALL add_appointments(
     '019f8cbb-caf8-7fb4-99e4-88421e1167c2',   -- doctor_id
     '019fa632-8b75-7d11-bd7b-08433bf0f0d7',   -- patient_id
@@ -74,7 +86,7 @@ declare
 begin
 
     if v_valid_clinic_id    is null or v_valid_doctor_clinic_id is null or 
-    v_timezone                is null or v_appointment_start_time is null or 
+    v_timezone              is null or v_appointment_start_time is null or 
     v_appointment_end_time  is null
     then
         raise exception using 

@@ -85,10 +85,14 @@ CREATE TABLE IF NOT EXISTS referrals (
     "reffered_to_role" e_staff_role CHECK ("reffered_to_role" = 'Doctor'::e_staff_role),
     "clinic_id" UUID NOT NULL,
     PRIMARY KEY ("id"),
-    FOREIGN KEY ("patient_id", "clinic_id") REFERENCES patients_in_clinics("patient_id", "clinic_id"),
-    FOREIGN KEY ("reffered_by", "refferer_role", "clinic_id") REFERENCES staffs_in_clinics("staff_id", "staff_role", "clinic_id"),
-    FOREIGN KEY ("reffered_to", "reffered_to_role" , "clinic_id") REFERENCES staffs_in_clinics("staff_id", "staff_role", "clinic_id")
+    foreign key (patient_id, clinic_id, reffered_by) references patients_in_clinics (patient_id, clinic_id, added_by)
+    foreign key ("reffered_to", "reffered_to_role" , "clinic_id") references staffs_in_clinics("staff_id", "staff_role", "clinic_id")
 );
+
+alter table patients_in_clinics
+add constraint patients_in_clinics_patient_clinic_added_by_key
+unique (patient_id, clinic_id, added_by);
+
 
 ALTER TABLE referrals
 ADD CONSTRAINT chk_different_staff CHECK ("reffered_by" <> "reffered_to");

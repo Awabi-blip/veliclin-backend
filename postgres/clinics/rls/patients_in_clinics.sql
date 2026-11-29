@@ -8,18 +8,30 @@ set email = 'awabzero34@gmail.com'
 where email = 'awabhero34@gmail.com';
 
 
+create or replace function staff_exists_in_clinics(f_clinic_id uuid)
+returns boolean 
+language sql stable security definer 
+as $$
+    select
+    exists (
+        select 1 from clinics, staffs_in_clinics as sic
+        where clinics.clinic_id = f_clinic_id
+        and   sic.clinic_id     = f_clinic_id
+        and   sic.staff_id      = NULLIF(current_setting('myapp.user_id', true), '')::uuid
+        and   sic.staff_role    in ('Doctor'::e_staff_role, 'Manager'::e_staff_role,
+            'Receptionist'::e_staff_role)
+        and   sic.is_active     = true
+    )
+
+$$;
+
 create policy staffs_insert_patients_in_clinics 
 on patients_in_clinics 
 for insert 
 with check (
-    exists (
-    select 1 from clinics, staffs_in_clinics as sic, staffs_in_clinics as dic
-    where clinics.clinic_id = patients_in_clinics.clinic_id
-    and   sic.clinic_id     = patients_in_clinics.clinic_id
-    and   sic.staff_id      = NULLIF(current_setting('myapp.user_id', true), '')::uuid
-    and   sic.staff_role    in ('Doctor'::e_staff_role, 'Manager'::e_staff_role,
-         'Receptionist'::e_staff_role)
-    and   sic.is_active     = true)
+
+    staff_exists_in_clinics(patients_in_clinics.clinic_id)
+
 );
 
 
@@ -27,29 +39,18 @@ create policy staffs_see_patients_in_clinics
 on patients_in_clinics 
 for select 
 using (
-    exists (select 1 from clinics, staffs_in_clinics as sic
-    where clinics.clinic_id = patients_in_clinics.clinic_id
-    and   sic.clinic_id     = patients_in_clinics.clinic_id
-    and   sic.staff_id      = NULLIF(current_setting('myapp.user_id', true), '')::uuid
-    and   sic.staff_role    in ('Doctor'::e_staff_role, 'Manager'::e_staff_role,
-         'Receptionist'::e_staff_role)
-    and   sic.is_active     = true
+    
+    staff_exists_in_clinics(patients_in_clinics.clinic_id)
 
-    )
 );
 
 create policy staffs_update_patients_in_clinics
 on patients_in_clinics
 for update 
 using (
-    exists (select 1 from clinics, staffs_in_clinics as sic, staffs_in_clinics as dic
-    where clinics.clinic_id = patients_in_clinics.clinic_id
-    and   sic.clinic_id     = patients_in_clinics.clinic_id
-    and   sic.staff_id      = NULLIF(current_setting('myapp.user_id', true), '')::uuid
-    and   sic.staff_role    in ('Doctor'::e_staff_role, 'Manager'::e_staff_role,
-         'Receptionist'::e_staff_role)
-    and   sic.is_active     = true
-    )
+
+    staff_exists_in_clinics(patients_in_clinics.clinic_id)
+
 );
 
 
@@ -57,14 +58,8 @@ create policy staffs_delete_patients_in_clinics
 on patients_in_clinics
 for delete 
 using (
-    exists (select 1 from clinics, staffs_in_clinics as sic, staffs_in_clinics as dic
-    where clinics.clinic_id = patients_in_clinics.clinic_id
-    and   sic.clinic_id     = patients_in_clinics.clinic_id
-    and   sic.staff_id      = NULLIF(current_setting('myapp.user_id', true), '')::uuid
-    and   sic.staff_role    in ('Doctor'::e_staff_role, 'Manager'::e_staff_role,
-         'Receptionist'::e_staff_role)
-    and   sic.is_active     = true
-    )
+
+    staff_exists_in_clinics(patients_in_clinics.clinic_id)
 
 );
 

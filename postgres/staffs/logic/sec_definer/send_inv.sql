@@ -96,7 +96,18 @@ END;
 $$ language plpgsql;
 
 
+select staff_id, staff_role,clinic_name,name,owner_id from staffs_in_clinics join clinics on clinics.clinic_id = staffs_in_clinics.clinic_id join app_users on staffs_in_clinics.staff_id = app_users.id ;
 CREATE EXTENSION pgtap;
+
+SELECT s.*, c.*
+FROM staffs_in_clinics s
+JOIN clinics c ON c.clinic_id = s.clinic_id
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM staffs_in_clinics s2
+    WHERE s2.clinic_id = c.clinic_id
+      AND s2.staff_id  = c.owner_id
+);
 
 #taha test account with clinic owner   = 01a03e8a-e7fc-7a52-b510-a7dc3b784923 (only owner)
 #taha test account without clinic      = '01a08493-22e5-7800-b28b-49fd98035d05'
@@ -105,7 +116,8 @@ drop function test_send_invitations_should_pass_because_owner_with_manager_role_
 
 create or replace function test_send_invitations_passes_because_owner_manager_invites()
 returns setof text as $$
-begin                                   --'awabhero34@gmail.com owner+manager of Majima x Makoto'
+begin                                   
+                            --'awabhero34@gmail.com owner+manager of Majima x Makoto'
     perform set_config('myapp.user_id', '01a1901c-54a3-7224-b1b2-204d651d3f3a', true);
 
     return next lives_ok(        
