@@ -1,41 +1,45 @@
--- Active: 1786733926332@@127.0.0.1@5433
+-- Active: 1795916666771@@ep-divine-rain-bggzzadx-pooler.c-9.eu-central-1.aws.neon.tech@5432@neondb@public
 CREATE TABLE IF NOT EXISTS patient_prescriptions(
-    "id" BIGSERIAL,
-    "appointment_id" BIGSERIAL,
+    "prescription_id" BIGSERIAL,
+    "appointment_id" BIGINT NOT NULL,
     "patient_id" UUID NOT NULL,
-    "patient_clinic_id" UUID,
     "doctor_id" UUID NOT NULL,
-    "doctor_role" e_staff_role CHECK ("doctor_role" = 'Doctor'::e_staff_role),
-    "doctor_clinic_id" UUID,
+    "doctor_role" e_staff_role CHECK ("doctor_role" = 'Doctor'::e_staff_role) NOT NULL,
+    "clinic_id" UUID NOT NULL,
     "medication" TEXT NOT NULL,
     "potency" TEXT NOT NULL, -- i.e 500mg or any other unit
     "frequency" TEXT NOT NULL, -- 2 times a day etc
     "start_date" DATE NOT NULL DEFAULT CURRENT_DATE,
     "end_date" DATE NOT NULL, -- to get end date of a prescription, use start_date + days
     "metadata" JSONB,
-    CHECK ("patient_clinic_id" = "doctor_clinic_id"),
-    PRIMARY KEY ("id"),
-    FOREIGN KEY ("patient_id", "patient_clinic_id") REFERENCES patients_in_clinics ("patient_id", "clinic_id") ON DELETE CASCADE,
-    FOREIGN KEY ("doctor_id", "doctor_role", "doctor_clinic_id") REFERENCES staffs_in_clinics("staff_id", "staff_role", "clinic_id"),
-    FOREIGN KEY ("appointment_id") REFERENCES appointments("appointment_id")
+    PRIMARY KEY ("prescription_id"),
+    FOREIGN KEY ("patient_id", "clinic_id") REFERENCES patients_in_clinics ("patient_id", "clinic_id") ON DELETE CASCADE,
+    FOREIGN KEY ("doctor_id", "doctor_role", "clinic_id") REFERENCES staffs_in_clinics("staff_id", "staff_role", "clinic_id"),
 );
 
-ALTER TABLE patient_prescriptions DISABLE ROW LEVEL SECURITY;
+alter table patient_prescriptions
+add constraint patient_prescriptions_appointment_doctor_patient_fkey
+foreign key (appointment_id, doctor_id, patient_id)
+references appointments (appointment_id, doctor_id, patient_id),
+drop constraint patient_prescriptions_appointment_id_doctor_id_fkey;
 
 
-GRANT USAGE ON SCHEMA "public" TO app;
-GRANT SELECT ON ALL TABLES IN SCHEMA "public" TO app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA "public" GRANT SELECT ON TABLES TO app;
+select * from appointments;
+select * from patient_prescriptions;
 
-select * from view_prescriptions where patient_id = '019fa632-8b75-7d11-bd7b-08433bf0f0d7'::UUID;
-set role postgres;
-grant usage on schema "public" to app;
-set role app;
+insert into patient_prescriptions (
+    appointment_id, patient_id, doctor_id, doctor_role, clinic_id,
+  
+
+ALTER TABLE patient_prescriptions
+    ADD CONSTRAINT prescription_ends_not_before_start CHECK (end_date >= start_date);
+
+select * from appointments;
 
 CREATE VIEW view_prescriptions
 with (security_invoker = true) AS
 SELECT 
-pp.id as prescription_id,
+pp.prescription_id as prescription_id,
 pp.patient_id as patient_id,
 CONCAT(pic.first_name, ' ', pic.last_name) AS patient_name,
 CONCAT(profiles.first_name, ' ', profiles.last_name) AS doctor_name,

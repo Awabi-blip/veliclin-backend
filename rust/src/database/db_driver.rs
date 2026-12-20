@@ -21,7 +21,7 @@ impl DatabaseDriver {
     }
 
         pub async fn set_rls(&self, conn: &mut sqlx::pool::PoolConnection<sqlx::Postgres>, user_id: Uuid) -> Result<(), sqlx::Error> {
-        sqlx::query("SELECT set_config('myapp.user_id', $1, false)")
+        sqlx::query("SELECT set_config('myapp.user_id', $1, true)")
         .bind(user_id.to_string())
         .execute(&mut **conn)
         .await?;

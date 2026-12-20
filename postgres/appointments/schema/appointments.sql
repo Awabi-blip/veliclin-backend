@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS appointments (
     FOREIGN KEY ("patient_id", "clinic_id") REFERENCES patients_in_clinics("patient_id", "clinic_id"),
     FOREIGN KEY ("doctor_id", "schedule_id") REFERENCES doctors_schedule("doctor_id", "schedule_id")
 );
+
+ALTER TABLE appointments
+    ADD CONSTRAINT uq_appointments_appointment_doctor UNIQUE ("appointment_id", "doctor_id");
 -- 1. Add clinic_id column
 ALTER TABLE appointments ADD UNIQUE ("appointment_id", "doctor_id", "clinic_id", "status");
 

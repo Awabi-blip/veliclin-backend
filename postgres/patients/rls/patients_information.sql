@@ -79,7 +79,7 @@ as $$
 $$;
 
 
-create policy clinic_staff_view_their_patients 
+create policy clinic_doctor_view_their_patients 
 on patients_information
 for select to public 
 using (
@@ -92,7 +92,7 @@ using (
 );
 
 
-create policy clinic_staff_insert_their_patients 
+create policy clinic_doctor_insert_their_patients 
 on patients_information
 for insert to public 
 with check (
@@ -106,7 +106,7 @@ with check (
 );
 
 
-create policy clinic_staff_update_their_patients 
+create policy clinic_doctor_update_their_patients 
 on patients_information
 for update to public 
 using (
@@ -116,7 +116,6 @@ using (
    or 
    is_appointment_sharing_doctor(patients_information.patient_id)
 );
-
 
 
 create policy clinic_staff_delete_their_patients 
@@ -222,6 +221,97 @@ begin
     );
 end;
 $$ language plpgsql;
+
+
+create or replace function test_select_patient_info_diff_doc_all_vis_true_ok()
+returns setof text as $$
+begin
+                                          -- other doctor of Test Clinic 1
+    perform set_config('myapp.user_id', '01a1e4a8-2cdc-7f1c-a7a4-2b2aad443187', true);
+
+    return next is(
+        (select count(*) from patients_information
+         where patient_id = '01a08544-4d19-7473-8d0c-d9c7d32ee9e0'::uuid),
+        1::bigint,
+        'Successfully saw patient information as a different doc of the same clinic, clinic all_visibility true'
+    );
+end;
+$$ language plpgsql;
+
+
+create or replace function test_insert_patient_info_diff_doc_all_vis_true_ok()
+returns setof text as $$
+begin
+                                          -- other doctor of Test Clinic 1
+    perform set_config('myapp.user_id', '01a1e4a8-2cdc-7f1c-a7a4-2b2aad443187', true);
+
+    return next lives_ok(
+        $q$ call add_patients_data(
+                '01a08548-fefd-70e6-b7ed-a76791a58a3f'::UUID,
+                'ASD'::e_neurotype,
+                'A+'::e_blood_type,
+                181.1,
+                100.00,
+                'other doc note');
+        $q$,
+        'Insert ran without error as a different doc of the same clinic, clinic all_visibility true'
+    );
+
+    return next is(
+        (select count(*) from patients_information
+         where patient_id = '01a08548-fefd-70e6-b7ed-a76791a58a3f'::uuid),
+        1::bigint,
+        'Successfully inserted patient information as a different doc of the same clinic, clinic all_visibility true'
+    );
+end;
+$$ language plpgsql;
+
+
+create or replace function test_update_patient_info_diff_doc_all_vis_true_ok()
+returns setof text as $$
+begin
+                                          -- other doctor of Test Clinic 1
+    perform set_config('myapp.user_id', '01a1e4a8-2cdc-7f1c-a7a4-2b2aad443187', true);
+
+    return next lives_ok(
+        $q$ update patients_information
+            set note = 'other doc note'
+            where patient_id = '01a08544-4d19-7473-8d0c-d9c7d32ee9e0'::uuid;
+        $q$,
+        'Update ran without error as a different doc of the same clinic, clinic all_visibility true'
+    );
+
+    return next is(
+        (select note from patients_information
+         where patient_id = '01a08544-4d19-7473-8d0c-d9c7d32ee9e0'::uuid),
+        'other doc note',
+        'Successfully updated patient information as a different doc of the same clinic, clinic all_visibility true'
+    );
+end;
+$$ language plpgsql;
+
+create or replace function test_delete_patient_info_diff_doc_all_vis_true_ok()
+returns setof text as $$
+begin
+                                          -- other doctor of Test Clinic 1
+    perform set_config('myapp.user_id', '01a1e4a8-2cdc-7f1c-a7a4-2b2aad443187', true);
+
+    return next lives_ok(
+        $q$ delete from patients_information
+            where patient_id = '01a08544-4d19-7473-8d0c-d9c7d32ee9e0'::uuid;
+        $q$,
+        'Delete ran without error as a different doc of the same clinic, clinic all_visibility true'
+    );
+
+    return next is(
+        (select count(*) from patients_information
+         where patient_id = '01a08544-4d19-7473-8d0c-d9c7d32ee9e0'::uuid),
+        0::bigint,
+        'Successfully deleted patient information as a different doc of the same clinic, clinic all_visibility true'
+    );
+end;
+$$ language plpgsql;
+
 
 create or replace function test_select_patient_by_manager_same_clinic_notok()
 returns setof text as $$
